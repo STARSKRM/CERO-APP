@@ -1,0 +1,6 @@
+{
+  "name": "Cero",
+  "description": "Raise, teach, and evolve your own unique Cero companion across voice, TV, psychology, astrology, and cloud sync.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

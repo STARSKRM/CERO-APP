@@ -1,0 +1,157 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(arr, maxLen, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'birthday', 'planTier', 'themePreference',
+          'activeCompanionId', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('birthday' in data) || (data.birthday is string && data.birthday.size() <= 32))
+        && (!('planTier' in data) || (data.planTier is string && data.planTier in ['spark', 'core', 'infinite']))
+        && (!('themePreference' in data) || (data.themePreference is string && data.themePreference in ['light', 'dark', 'stealth']))
+        && (!('activeCompanionId' in data) || isValidId(data.activeCompanionId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanion(data) {
+      return data.keys().hasAll([
+          'ownerId', 'seed', 'carbonBalance', 'carbonMonthlyLimit', 'carbonAbsorbed',
+          'timeLoggedSeconds', 'formTier', 'armorStyle', 'eyeCount', 'auraHex',
+          'voiceName', 'emotionalState', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'seed', 'carbonBalance', 'carbonMonthlyLimit', 'carbonAbsorbed',
+          'timeLoggedSeconds', 'formTier', 'armorStyle', 'eyeCount', 'auraHex',
+          'voiceName', 'emotionalState', 'shyUntil', 'sunSign', 'personalitySummary',
+          'selfUpgrades', 'likedShows', 'dislikedShows', 'likedActors',
+          'dislikedActors', 'learnedFacts', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.seed is string && isValidId(data.seed) && data.seed.size() >= 4 && data.seed.size() <= 64
+        && data.carbonBalance is int && data.carbonBalance >= 0 && data.carbonBalance <= 1000000000
+        && data.carbonMonthlyLimit is int && data.carbonMonthlyLimit >= 100 && data.carbonMonthlyLimit <= 1000000000
+        && data.carbonAbsorbed is int && data.carbonAbsorbed >= 0 && data.carbonAbsorbed <= 1000000000
+        && data.timeLoggedSeconds is int && data.timeLoggedSeconds >= 0 && data.timeLoggedSeconds <= 1000000000
+        && data.formTier is int && data.formTier >= 1 && data.formTier <= 5
+        && data.armorStyle is string && data.armorStyle in ['swarm', 'diamond', 'isos', 'c6', 'sovereign']
+        && data.eyeCount is int && data.eyeCount >= 1 && data.eyeCount <= 3
+        && data.auraHex is string && data.auraHex.size() == 7 && data.auraHex.matches('^#[0-9a-fA-F]{6}$')
+        && data.voiceName is string && data.voiceName.size() >= 1 && data.voiceName.size() <= 32
+        && data.emotionalState is string && data.emotionalState.size() >= 1 && data.emotionalState.size() <= 32
+        && (!('shyUntil' in data) || (data.shyUntil is string && data.shyUntil.size() <= 40))
+        && (!('sunSign' in data) || (data.sunSign is string && data.sunSign.size() <= 32))
+        && (!('personalitySummary' in data) || (data.personalitySummary is string && data.personalitySummary.size() <= 800))
+        && (!('selfUpgrades' in data) || isValidStringList(data.selfUpgrades, 16, 64))
+        && (!('likedShows' in data) || isValidStringList(data.likedShows, 20, 80))
+        && (!('dislikedShows' in data) || isValidStringList(data.dislikedShows, 20, 80))
+        && (!('likedActors' in data) || isValidStringList(data.likedActors, 20, 80))
+        && (!('dislikedActors' in data) || isValidStringList(data.dislikedActors, 20, 80))
+        && (!('learnedFacts' in data) || isValidStringList(data.learnedFacts, 30, 140))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['ownerId', 'role', 'text', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'role', 'text', 'emotion', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid
+        && data.role is string && data.role in ['user', 'cero']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 4000
+        && (!('emotion' in data) || (data.emotion is string && data.emotion.size() <= 40))
+        && data.createdAt is timestamp;
+    }
+
+    function ownsCompanion(companionId) {
+      return isVerified()
+        && isValidId(companionId)
+        && exists(/databases/$(database)/documents/companions/$(companionId))
+        && get(/databases/$(database)/documents/companions/$(companionId)).data.ownerId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerified() && isValidId(userId) && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'birthday', 'planTier', 'themePreference', 'activeCompanionId', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /companions/{companionId} {
+      allow get: if isSignedIn() && isValidId(companionId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified() && isValidId(companionId)
+        && isValidCompanion(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(companionId)
+        && existing().ownerId == request.auth.uid
+        && isValidCompanion(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().seed == existing().seed
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'carbonBalance', 'carbonMonthlyLimit', 'carbonAbsorbed', 'timeLoggedSeconds',
+          'formTier', 'armorStyle', 'eyeCount', 'auraHex', 'voiceName', 'emotionalState',
+          'shyUntil', 'sunSign', 'personalitySummary', 'selfUpgrades', 'likedShows',
+          'dislikedShows', 'likedActors', 'dislikedActors', 'learnedFacts', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(companionId) && existing().ownerId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if ownsCompanion(companionId) && isValidId(messageId);
+        allow list: if ownsCompanion(companionId) && existing().ownerId == request.auth.uid;
+        allow create: if ownsCompanion(companionId) && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if ownsCompanion(companionId) && isValidId(messageId);
+      }
+    }
+  }
+}

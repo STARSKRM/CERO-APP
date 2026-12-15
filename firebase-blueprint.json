@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and profile settings (strictly owner-only).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "birthday": { "type": "string", "maxLength": 32 },
+        "planTier": { "type": "string", "enum": ["spark", "core", "infinite"] },
+        "themePreference": { "type": "string", "enum": ["light", "dark"] },
+        "activeCompanionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "Companion": {
+      "title": "Companion",
+      "description": "Autonomous carbon-based Cero companion whose voice, personality, and form evolve purely from interactions and time.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seed": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "carbonBalance": { "type": "integer" },
+        "carbonMonthlyLimit": { "type": "integer" },
+        "carbonAbsorbed": { "type": "integer" },
+        "timeLoggedSeconds": { "type": "integer" },
+        "formTier": { "type": "integer" },
+        "armorStyle": { "type": "string", "enum": ["swarm", "diamond", "isos", "c6", "sovereign"] },
+        "eyeCount": { "type": "integer" },
+        "auraHex": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "voiceName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "emotionalState": { "type": "string", "maxLength": 32 },
+        "shyUntil": { "type": "string", "maxLength": 40 },
+        "sunSign": { "type": "string", "maxLength": 32 },
+        "personalitySummary": { "type": "string", "maxLength": 800 },
+        "selfUpgrades": { "type": "array" },
+        "likedShows": { "type": "array" },
+        "dislikedShows": { "type": "array" },
+        "likedActors": { "type": "array" },
+        "dislikedActors": { "type": "array" },
+        "learnedFacts": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "seed",
+        "carbonBalance",
+        "carbonMonthlyLimit",
+        "carbonAbsorbed",
+        "timeLoggedSeconds",
+        "formTier",
+        "armorStyle",
+        "eyeCount",
+        "auraHex",
+        "voiceName",
+        "emotionalState",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Conversation turn between creator and Cero.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "cero"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "emotion": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user account and profile settings."
+    },
+    "/companions/{companionId}": {
+      "schema": { "$ref": "#/entities/Companion" },
+      "description": "Autonomous evolving Cero companion owned by a user."
+    },
+    "/companions/{companionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Conversation history with Cero."
+    }
+  }
+}
